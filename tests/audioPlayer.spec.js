@@ -414,6 +414,22 @@ test('a surface without its own OAuth delegates export to the site with its devi
 
 test('opening the site with ?export=spotify adopts the device and starts the export', async ({ page }) => {
   const DEVICE = 'aaaaaaaa-1111-4222-8333-444455556666';
+  // The delegated device's playlist lives in the cloud — serve it from the
+  // page's default backend host (this route outranks the beforeEach abort).
+  let playlistRequest = null;
+  await page.route('https://jodgbwwnbrotuceanghk.supabase.co/rest/v1/rpc/device_playlist', (route) => {
+    playlistRequest = route.request().postDataJSON();
+    return route.fulfill({
+      json: [
+        {
+          artist: 'La Luz',
+          song: 'Call Me in the Day',
+          airdate: '2026-06-05T18:00:00Z',
+          liked_at: '2026-06-05T18:01:00Z',
+        },
+      ],
+    });
+  });
   let authorized = null;
   await page.route('https://accounts.spotify.com/authorize**', (route) => {
     authorized = route.request().url();
@@ -422,14 +438,20 @@ test('opening the site with ?export=spotify adopts the device and starts the exp
 
   await page.goto(`/?export=spotify&device=${DEVICE}`);
 
-  const player = page.locator('audio-player');
-  // Card flips to the playlist so the export progress is visible…
-  await expect(player.locator('.flipCard')).toHaveClass(/flipped/, { timeout: 5000 });
-  // …the delegated device id is adopted…
-  expect(await page.evaluate(() => localStorage.getItem('kexp-player:device-id'))).toBe(DEVICE);
-  // …and the export kicks off (no token yet → Spotify consent redirect).
+  // The delegated device's cloud playlist is fetched…
+  await expect.poll(() => playlistRequest, { timeout: 8000 }).not.toBeNull();
+  expect(playlistRequest.p_device).toBe(DEVICE);
+  // …and the export kicks off (no token yet → Spotify consent redirect; the
+  // flip to the playlist face isn't observable — the redirect follows it
+  // within the same task, so the page is gone before a frame paints).
   await expect.poll(() => authorized, { timeout: 8000 }).not.toBeNull();
   expect(authorized).toContain('redirect_uri');
+  // Let the consent navigation land before going back — driving away while
+  // it's mid-commit races the browser and can shed the localStorage write.
+  await page.waitForURL(/accounts\.spotify\.com/, { timeout: 8000 });
+  // Back on the site (as after consent), the adopted device id has stuck.
+  await page.goto('/');
+  expect(await page.evaluate(() => localStorage.getItem('kexp-player:device-id'))).toBe(DEVICE);
 });
 
 test('spotify export with no hearts asks for hearts first', async ({ page }) => {
