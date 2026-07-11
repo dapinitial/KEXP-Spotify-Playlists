@@ -14,7 +14,7 @@ returns table (
   label text,
   comment text,
   note text,
-  position int,
+  "position" int,
   is_local boolean,
   liked_at timestamptz
 )
@@ -23,8 +23,8 @@ security definer
 set search_path = ''
 stable
 as $$
-  select artist, song, airdate, album, release_date, thumbnail, label, comment, note, position, is_local, liked_at
+  select artist, song, airdate, album, release_date, thumbnail, label, comment, note, "position", is_local, liked_at
   from public.likes
   where device_id = p_device
-  order by position nulls last, liked_at desc;
+  order by "position" nulls last, liked_at desc;
 $$;
