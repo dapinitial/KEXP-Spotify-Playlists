@@ -11,6 +11,7 @@ on:
 
 permissions:
   issues: write
+  actions: write # lets the keepalive step below re-enable this schedule
 
 jobs:
   ping:
@@ -24,6 +25,10 @@ jobs:
             -H 'Content-Type: application/json' \
             -d '{"p_artist":"__keepalive__","p_song":"__keepalive__"}' \
             && echo "kexp-player pinged OK"
+      # GitHub switches off scheduled workflows in a repo with no commits for
+      # 60 days. This re-enables the schedule through the API, without commits.
+      - name: Keep this schedule from being switched off
+        uses: liskin/gh-workflow-keepalive@v1
       # A failed ping means the backend is likely paused (or worse) and likes
       # are broken on the live site — make that loud instead of a quiet red X.
       - name: Open an issue if the backend is unreachable
