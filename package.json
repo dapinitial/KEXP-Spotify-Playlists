@@ -25,7 +25,9 @@
   "devDependencies": {
     "@playwright/test": "^1.49.0",
     "@tauri-apps/cli": "^2.11.2",
-    "playwright-testing-library": "^4.5.0",
+    "playwright-testing-library": "^4.5.0"
+  },
+  "dependencies": {
     "vite": "^8.3.5"
   }
 }
